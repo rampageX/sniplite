@@ -5,13 +5,14 @@ on:
     branches: [main]
     paths:
       - src/core/config.zig
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -83,7 +84,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    needs: prepare
+    needs: [prepare, publish]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: macos-15
     steps:
@@ -105,7 +106,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [prepare, windows, macos]
+    needs: [prepare, windows]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -135,6 +136,29 @@ jobs:
             artifacts/windows/sniplite.exe \
             artifacts/windows/sniplite-ocr.exe \
             artifacts/windows/sniplite_win_setup_amd64.exe \
-            artifacts/macos/sniplite-macOS-arm64.dmg \
             --target "$GITHUB_SHA" --title "sniplite $TAG" \
             --notes-file "docs/releases/$TAG.md"
+
+  attach-macos:
+    needs: [prepare, publish, macos]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: artifacts
+      - name: Attach macOS package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
+          [[ "$(git rev-parse "$TAG^{commit}")" == "$GITHUB_SHA" ]] || { echo "Tag points to another commit"; exit 1; }
+          gh release upload "$TAG" artifacts/sniplite-macOS-arm64.dmg
