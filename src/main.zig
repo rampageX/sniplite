@@ -147,7 +147,9 @@ pub export fn snip_core_on_pointer(event: ?*const types.PointerEvent) callconv(.
     const state = &(core_state orelse return);
     const ev = event orelse return;
     state.session.on_pointer(ev);
-    if (!state.session.is_active() and state.cfg.tool_settings_changed(&state.baseline.tools())) state.store();
+    if (ev.kind == .up and !std.meta.eql(state.cfg.multi_bar_position, state.baseline.multi_bar_position)) {
+        state.store();
+    } else if (!state.session.is_active() and state.cfg.tool_settings_changed(&state.baseline.tools())) state.store();
 }
 
 pub export fn snip_core_pointer_capture_lost() callconv(.c) void {

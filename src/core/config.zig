@@ -82,6 +82,8 @@ pub const Config = struct {
     detect_mode: DetectMode = .controls,
     rotate_selection: bool = true,
     remember_tools: bool = true,
+    // Multi-selection toolbar position in logical pixels relative to a display.
+    multi_bar_position: ?types.Point = null,
     shape_tool: u8 = 1,
     brush_tool: u8 = 5,
     stroke_choice: u8 = 0,
@@ -312,6 +314,7 @@ pub const Config = struct {
     pub const Tools = struct {
         palette: [types.PALETTE_SIZE]u32,
         picker_hex_default: bool,
+        multi_bar_position: ?types.Point,
         uniform_arrow: bool,
         shape_tool: u8,
         brush_tool: u8,
@@ -335,7 +338,8 @@ pub const Config = struct {
 
     // Only cache the last-used variants when the user opts in.
     pub fn tool_settings_changed(self: *const Config, saved: *const Tools) bool {
-        return self.picker_hex_default != saved.picker_hex_default or self.arrow_uniform() != saved.uniform_arrow or
+        return self.picker_hex_default != saved.picker_hex_default or !std.meta.eql(self.multi_bar_position, saved.multi_bar_position) or
+            self.arrow_uniform() != saved.uniform_arrow or
             self.text_outline_color != saved.text_outline_color or !std.mem.eql(u32, &self.palette, &saved.palette) or
             (self.remember_tools and (self.shape_tool != saved.shape_tool or
                 self.brush_tool != saved.brush_tool or self.stroke_choice != saved.stroke_choice or self.text_style != saved.text_style));

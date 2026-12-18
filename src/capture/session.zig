@@ -115,6 +115,7 @@ pub const OverlaySession = struct {
     multi_layout: multi_bar.Layout = .{},
     multi_hover: ?multi_bar.Action = null,
     multi_pressed: ?multi_bar.Action = null,
+    multi_grab: ?struct { offset: Point, position: Point, moved: bool = false } = null,
     multi_pending: ?Point = null,
     multi_swallow_up: bool = false,
     multi_refine: ?struct {
@@ -434,6 +435,7 @@ pub const OverlaySession = struct {
         self.multi_layout = .{};
         self.multi_hover = null;
         self.multi_pressed = null;
+        self.multi_grab = null;
         self.multi_pending = null;
         self.multi_swallow_up = false;
         self.multi_refine = null;
@@ -612,6 +614,7 @@ pub const OverlaySession = struct {
         self.intent = .edit;
         self.sampling_color = false;
         self.bar_grab = null;
+        self.multi_grab = null;
         self.picked_anno = null;
         self.recent_brush = null;
         self.typing_text = false;
@@ -782,6 +785,10 @@ pub const OverlaySession = struct {
         self.picker.click = .idle;
         self.popup.grab = null;
         self.clear_pressed();
+        if (self.multi_grab != null) {
+            self.multi_grab = null;
+            self.dirty_toolbar = true;
+        }
         if (self.sliding) self.end_slider();
         self.finish_drag(false);
         self.flush_layers();
@@ -793,6 +800,14 @@ pub const OverlaySession = struct {
         const event = &normalized;
         if (self.phase == .idle) return;
         if (event.display_index < 0 or event.display_index >= self.displays.count) return;
+        // A grabbed toolbar stays on its original display until released.
+        if (self.multi_grab != null and event.display_index != self.active_display) {
+            const from = self.displays.displays[@intCast(event.display_index)].bounds;
+            const to = self.displays.displays[@intCast(self.active_display)].bounds;
+            normalized.x += from.left - to.left;
+            normalized.y += from.top - to.top;
+            normalized.display_index = self.active_display;
+        }
 
         // Captured drags still arrive in the window where the press began.
         // Only a standalone picker may cross displays during the gesture.
@@ -1045,8 +1060,44 @@ pub const OverlaySession = struct {
 
     fn handle_multi_bar_pointer(self: *OverlaySession, event: *const types.PointerEvent) bool {
         if (self.phase != .choosing or self.intent != .edit or self.pin_edit) return false;
+        if (self.multi_grab) |*grab| {
+            if (event.kind == .down and event.button == .right) {
+                self.multi_grab = null;
+            } else if (event.kind == .move or (event.kind == .up and event.button == .left)) {
+                const d = &self.displays.displays[@intCast(self.active_display)];
+                const r = self.multi_layout.rect;
+                const next = multi_bar.Layout.clamp_position(.{ .x = event.x - grab.offset.x, .y = event.y - grab.offset.y }, d, r.width(), r.height());
+                if (next.x != grab.position.x or next.y != grab.position.y) {
+                    grab.position = next;
+                    grab.moved = true;
+                }
+                if (event.kind == .up) {
+                    if (grab.moved) self.cfg.multi_bar_position = multi_bar.Layout.logical_from_pixels(grab.position, d.scale_factor);
+                    self.multi_grab = null;
+                }
+            } else return true;
+            self.dirty_toolbar = true;
+            self.flush_layers();
+            return true;
+        }
+        const inside = self.multi_layout.rect.contains(self.cursor.x, self.cursor.y);
+        if (inside and self.multi_layout.grip.contains(self.cursor.x, self.cursor.y)) {
+            if (event.kind == .down and event.button == .left) {
+                const r = self.multi_layout.rect;
+                self.multi_grab = .{
+                    .offset = .{ .x = event.x - r.left, .y = event.y - r.top },
+                    .position = .{ .x = r.left, .y = r.top },
+                };
+            }
+            if (self.multi_hover != null) {
+                self.multi_hover = null;
+                self.dirty_toolbar = true;
+            }
+            if (self.dirty_toolbar) self.flush_layers();
+            return true;
+        }
         const hit = self.multi_layout.hit(self.cursor);
-        const hover = if (self.multi_layout.rect.contains(self.cursor.x, self.cursor.y)) hit else null;
+        const hover = if (inside) hit else null;
         if (hover != self.multi_hover) {
             self.multi_hover = hover;
             self.dirty_toolbar = true;
@@ -1078,7 +1129,7 @@ pub const OverlaySession = struct {
             if (self.phase != .idle) self.flush_layers();
             return true;
         }
-        if (hover == null) return false;
+        if (hover == null) return inside;
         if (event.kind == .down and event.button == .left) {
             self.multi_pressed = hover;
             self.dirty_toolbar = true;
@@ -1151,7 +1202,7 @@ pub const OverlaySession = struct {
         const box = self.platform.layer_set_box orelse return;
         const upload = self.platform.layer_upload_dirty orelse return;
         const d = &self.displays.displays[@intCast(self.active_display)];
-        self.multi_layout = multi_bar.Layout.compute(d, self.multi_selection.active, self.cfg, self.platform);
+        self.multi_layout = multi_bar.Layout.compute(d, self.multi_selection.active, self.cfg, self.platform, if (self.multi_grab) |grab| grab.position else null);
         const r = self.multi_layout.rect;
         if (r.is_empty()) return;
         const needed: usize = @as(usize, @intCast(r.width())) * @as(usize, @intCast(r.height()));
@@ -1489,6 +1540,14 @@ pub const OverlaySession = struct {
             self.emit_input(.key, @intCast(@backingInt(event.key)), event.modifiers, 0);
         } else if (self.phase != .rotating) return;
 
+        if (self.multi_grab != null) {
+            if (event.is_down and event.key == .escape) {
+                self.multi_grab = null;
+                self.dirty_toolbar = true;
+                self.flush_layers();
+            }
+            return;
+        }
         if (self.phase == .rotating) {
             if (event.is_down and event.key == .escape) {
                 self.rotation = self.rotation_before_drag;
@@ -2186,6 +2245,10 @@ pub const OverlaySession = struct {
     pub fn cursor_at(self: *const OverlaySession, display: i32, p: Point) types.Cursor {
         if (self.phase == .idle or display < 0 or display >= self.displays.count) return .arrow;
         if (self.intent == .picker) return .picker;
+        if (self.phase == .choosing and self.intent == .edit and display == self.active_display) {
+            if (self.multi_grab != null or self.multi_layout.grip.contains(p.x, p.y)) return .move;
+            if (self.multi_layout.rect.contains(p.x, p.y)) return .arrow;
+        }
         if (self.phase == .choosing) return .cross;
         if (display != self.active_display) return .arrow;
         if (self.sampling_color) return .picker;
@@ -3617,28 +3680,33 @@ pub const OverlaySession = struct {
 
         // 1. Update 4 zero-upload dim rectangles, 4 frame borders, toolbar, propbar, and 8 handles.
         if (self.dirty_layers or self.dirty_toolbar) {
-            const dim_t = layer_get(self.platform.context, disp_idx, .dim_top);
-            const dim_b = layer_get(self.platform.context, disp_idx, .dim_bottom);
-            const dim_l = layer_get(self.platform.context, disp_idx, .dim_left);
-            const dim_r = layer_get(self.platform.context, disp_idx, .dim_right);
+            const multi_choosing = self.multi_selection.active and (self.phase == .choosing or self.phase == .dragging_select);
+            const multi_mask = multi_choosing or (self.multi_output != null and self.rotation.radians == 0 and self.phase != .rotating);
+            if (!multi_mask) {
+                const dim_t = layer_get(self.platform.context, disp_idx, .dim_top);
+                const dim_b = layer_get(self.platform.context, disp_idx, .dim_bottom);
+                const dim_l = layer_get(self.platform.context, disp_idx, .dim_left);
+                const dim_r = layer_get(self.platform.context, disp_idx, .dim_right);
 
-            if (has_sel and !rotated and !self.pin_edit) {
-                set_box(self.platform.context, dim_t, .{ .left = 0, .top = 0, .right = full.right, .bottom = sel.top }, 255, sel.top > 0);
-                set_box(self.platform.context, dim_b, .{ .left = 0, .top = sel.bottom, .right = full.right, .bottom = full.bottom }, 255, sel.bottom < full.bottom);
-                set_box(self.platform.context, dim_l, .{ .left = 0, .top = sel.top, .right = sel.left, .bottom = sel.bottom }, 255, sel.left > 0);
-                set_box(self.platform.context, dim_r, .{ .left = sel.right, .top = sel.top, .right = full.right, .bottom = sel.bottom }, 255, sel.right < full.right);
-            } else {
-                set_box(self.platform.context, dim_t, full, 255, self.intent != .picker and !self.pin_edit);
-                set_box(self.platform.context, dim_b, .{}, 255, false);
-                set_box(self.platform.context, dim_l, .{}, 255, false);
-                set_box(self.platform.context, dim_r, .{}, 255, false);
+                if (has_sel and !rotated and !self.pin_edit) {
+                    set_box(self.platform.context, dim_t, .{ .left = 0, .top = 0, .right = full.right, .bottom = sel.top }, 255, sel.top > 0);
+                    set_box(self.platform.context, dim_b, .{ .left = 0, .top = sel.bottom, .right = full.right, .bottom = full.bottom }, 255, sel.bottom < full.bottom);
+                    set_box(self.platform.context, dim_l, .{ .left = 0, .top = sel.top, .right = sel.left, .bottom = sel.bottom }, 255, sel.left > 0);
+                    set_box(self.platform.context, dim_r, .{ .left = sel.right, .top = sel.top, .right = full.right, .bottom = sel.bottom }, 255, sel.right < full.right);
+                } else {
+                    set_box(self.platform.context, dim_t, full, 255, self.intent != .picker and !self.pin_edit);
+                    set_box(self.platform.context, dim_b, .{}, 255, false);
+                    set_box(self.platform.context, dim_l, .{}, 255, false);
+                    set_box(self.platform.context, dim_r, .{}, 255, false);
+                }
             }
-
-            const bw: i32 = @max(@as(i32, @intFromFloat(@round(1.5 * s))), 1);
-            set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_top), .{ .left = sel.left - bw, .top = sel.top - bw, .right = sel.right + bw, .bottom = sel.top }, 255, has_sel and !rotated);
-            set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_bottom), .{ .left = sel.left - bw, .top = sel.bottom, .right = sel.right + bw, .bottom = sel.bottom + bw }, 255, has_sel and !rotated);
-            set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_left), .{ .left = sel.left - bw, .top = sel.top, .right = sel.left, .bottom = sel.bottom }, 255, has_sel and !rotated);
-            set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_right), .{ .left = sel.right, .top = sel.top, .right = sel.right + bw, .bottom = sel.bottom }, 255, has_sel and !rotated);
+            if (!multi_choosing) {
+                const bw: i32 = @max(@as(i32, @intFromFloat(@round(1.5 * s))), 1);
+                set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_top), .{ .left = sel.left - bw, .top = sel.top - bw, .right = sel.right + bw, .bottom = sel.top }, 255, has_sel and !rotated);
+                set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_bottom), .{ .left = sel.left - bw, .top = sel.bottom, .right = sel.right + bw, .bottom = sel.bottom + bw }, 255, has_sel and !rotated);
+                set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_left), .{ .left = sel.left - bw, .top = sel.top, .right = sel.left, .bottom = sel.bottom }, 255, has_sel and !rotated);
+                set_box(self.platform.context, layer_get(self.platform.context, disp_idx, .frame_right), .{ .left = sel.right, .top = sel.top, .right = sel.right + bw, .bottom = sel.bottom }, 255, has_sel and !rotated);
+            }
 
             const show_tb = (self.phase == .editing or self.phase == .rotating or self.phase == .drawing_anno or self.phase == .moving_anno or self.phase == .grabbing_endpoint);
             const show_props = show_tb and (self.active_tool != .none or self.picked_anno != null);

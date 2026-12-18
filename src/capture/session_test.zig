@@ -134,3 +134,44 @@ test "independent drag leaves gaps transparent and editor cropping preserves pla
     try std.testing.expectEqual(@as(u32, 0), crop.pixels[20]);
     try std.testing.expectEqual(@as(u32, 0xff112233), crop.pixels[5 * @as(usize, @intCast(crop.width)) + 45]);
 }
+
+test "multi toolbar drag saves its position and escape cancels" {
+    const bar = @import("../ui/views/multi_bar.zig");
+    var host = Host{};
+    const platform = host.platform();
+    var cfg = config.Config{};
+    var s = session.OverlaySession.init(std.testing.allocator, &platform, &cfg);
+    defer s.deinit();
+    defer s.cancel();
+    try std.testing.expect(s.begin(.edit));
+    s.multi_layout = bar.Layout.compute(&s.displays.displays[0], false, &cfg, &platform, null);
+    const grip = s.multi_layout.grip;
+    const x = grip.left + 2;
+    const y = grip.top + 2;
+    pointer(&s, 0, .down, x, y, 0);
+    try std.testing.expect(s.multi_grab != null);
+    pointer(&s, 0, .move, x + 12, y + 20, 0);
+    key(&s, .escape);
+    try std.testing.expect(s.multi_grab == null);
+    try std.testing.expect(cfg.multi_bar_position == null);
+    pointer(&s, 0, .down, x, y, 0);
+    pointer(&s, 0, .move, x + 12, y + 20, 0);
+    pointer(&s, 0, .up, x + 12, y + 20, 0);
+    const saved = cfg.multi_bar_position orelse return error.PositionNotSaved;
+    const restored = bar.Layout.compute(&s.displays.displays[0], false, &cfg, &platform, null);
+    try std.testing.expectEqual(saved.x, restored.rect.left);
+    try std.testing.expectEqual(saved.y, restored.rect.top);
+    try std.testing.expect(s.is_active());
+}
+
+test "multi toolbar position survives ini merge and reload" {
+    const ini = @import("../core/ini.zig");
+    const baseline = config.Config{};
+    const cfg = config.Config{ .multi_bar_position = .{ .x = 123, .y = 456 }, .remember_tools = false };
+    var buf: [16384]u8 = undefined;
+    const document = try ini.merge(&cfg, &baseline, "[sniplite]\n", &buf);
+    var loaded = config.Config{};
+    ini.parse(&loaded, document);
+    try std.testing.expect(std.meta.eql(cfg.multi_bar_position, loaded.multi_bar_position));
+    try std.testing.expect(cfg.tool_settings_changed(&baseline.tools()));
+}
