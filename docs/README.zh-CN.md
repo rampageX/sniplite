@@ -8,7 +8,7 @@
 
 [![English](https://img.shields.io/badge/English-eaeef2?style=flat-square)](../README.md) [![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-1677e5?style=flat-square)](README.zh-CN.md) [![繁體中文](https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-eaeef2?style=flat-square)](README.zh-TW.md) [![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-eaeef2?style=flat-square)](README.ja.md) [![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-eaeef2?style=flat-square)](README.ko.md) [![Français](https://img.shields.io/badge/Fran%C3%A7ais-eaeef2?style=flat-square)](README.fr.md) [![Deutsch](https://img.shields.io/badge/Deutsch-eaeef2?style=flat-square)](README.de.md) [![Español](https://img.shields.io/badge/Espa%C3%B1ol-eaeef2?style=flat-square)](README.es.md)
 
-[![版本](https://img.shields.io/github/v/tag/MrTangLuyao/sniplite?sort=date&label=%E7%89%88%E6%9C%AC&style=flat-square&color=1677e5)](https://github.com/MrTangLuyao/sniplite/releases) [![系统](https://img.shields.io/badge/%E7%B3%BB%E7%BB%9F-Windows%2010%20%2F%2011-3b82f6?style=flat-square)](#下载) [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-3b82f6?style=flat-square)](../LICENSE)
+[![版本](https://img.shields.io/github/v/tag/rampageX/sniplite?sort=date&label=%E7%89%88%E6%9C%AC&style=flat-square&color=1677e5)](https://github.com/rampageX/sniplite/releases) [![系统](https://img.shields.io/badge/%E7%B3%BB%E7%BB%9F-Windows%2010%20%2F%2011-3b82f6?style=flat-square)](#下载) [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-3b82f6?style=flat-square)](../LICENSE)
 
 <a href="https://trendshift.io/repositories/360581" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/360581/weekly?language=Assembly" alt="Trendshift — Assembly 周榜" width="250" height="55"></a>
 <a href="https://trendshift.io/repositories/360581" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/360581/daily?language=Assembly" alt="Trendshift — Assembly 日榜" width="250" height="55"></a>
@@ -45,11 +45,11 @@
 
 ## 下载
 
-前往 [Releases](https://github.com/MrTangLuyao/sniplite/releases/latest) 下载安装版或便携版。
+前往 [Releases](https://github.com/rampageX/sniplite/releases/latest) 下载安装版或便携版。
 
 - **标准安装版**：`sniplite_win_setup_amd64.exe`
-- **便携版**：`sniplite_<版本>_portable_x64.exe`
-- **含 OCR 功能的便携版**：`sniplite_<版本>_portable_with_OCR_x64.exe`
+- **便携版**：`sniplite.exe`
+- **含 OCR 功能的便携版**：`sniplite-ocr.exe`
 
 
 
@@ -85,6 +85,12 @@
 | `Esc` | 取消 |
 
 更多快捷键与选项可在托盘右键 **首选项** 中查看 大部分快捷键都可以修改
+
+### 累加截图
+
+按 F1 后点击工具栏的**多选截图**，或按住 Ctrl 点击、拖动以开始多选。普通选区建立后，也可按住 Ctrl 点击或拖动添加选区。每个窗口或控件独立选取，支持跨屏，选区之间的空隙在 PNG 中透明。用**撤销**或 Backspace 删除上一次选区，按 Enter 或点击**完成**结束。同屏完成后可在编辑器中拖动边框裁剪，保留各选区的位置。macOS 也支持 Command 点击。拖动多选工具栏左侧的点状手柄即可移动，位置会在下次截图时恢复。滚动鼠标滚轮可切换识别到的控件和窗口。
+
+截图使用桌面坐标中的外接矩形，包含各选区之间的内容。单屏选区进入常规编辑器。跨屏选区直接复制 SDR 图像，显示器之间的空隙填黑。
 
 <img src="../pics/ui/zh-CN.png" alt="sniplite 首选项" width="66%">
 
@@ -144,3 +150,7 @@
 
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime)（MIT）及 [VC++ 运行库](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files)
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv6 模型（Apache 2.0），ONNX 转换自 [RapidOCR](https://github.com/RapidAI/RapidOCR)
+
+## 上游同步
+
+本分支跟踪 [MrTangLuyao/sniplite](https://github.com/MrTangLuyao/sniplite)。手动同步流程见[上游同步说明](UPSTREAM_SYNC.md)。

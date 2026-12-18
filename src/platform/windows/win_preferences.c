@@ -198,7 +198,7 @@ static void field_layout(HWND parent, UINT dpi) {
 static void win_prefs_handle_action(uint32_t act) {
     switch (act) {
         case 1:
-            ShellExecuteW(NULL, L"open", L"https://github.com/MrTangLuyao/sniplite", NULL, NULL, SW_SHOWNORMAL);
+            ShellExecuteW(NULL, L"open", L"https://github.com/rampageX/sniplite", NULL, NULL, SW_SHOWNORMAL);
             break;
         case 2: {
             wchar_t dir[MAX_PATH];
@@ -233,7 +233,7 @@ static void win_prefs_handle_action(uint32_t act) {
             win_ocr_manage(g_prefs.win, act == 14);
             break;
         case 13:
-            ShellExecuteW(NULL, L"open", L"https://github.com/MrTangLuyao/sniplite/releases/latest", NULL, NULL, SW_SHOWNORMAL);
+            ShellExecuteW(NULL, L"open", L"https://github.com/rampageX/sniplite/releases/latest", NULL, NULL, SW_SHOWNORMAL);
             break;
         default:
             break;

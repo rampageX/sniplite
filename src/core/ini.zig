@@ -90,6 +90,8 @@ const Key = enum(u8) {
     tool_text_shadow,
     tool_text_outline,
     tool_text_outline_color,
+    multi_bar_x,
+    multi_bar_y,
 };
 const flags = [_]struct { Key, Text }{
     .{ .tray, "show_tray_icon" },                   .{ .autostart, "autostart" },                      .{ .auto_update, "auto_update" },
@@ -254,6 +256,13 @@ fn apply(cfg: *Config, id: u8, value: Text, preview: bool) void {
                 cfg.exit_ask = @fromBackingInt((@backingInt(cfg.exit_ask) & ~mask) | if (boolean(value, false)) mask else 0);
             }
         },
+        .multi_bar_x, .multi_bar_y => {
+            const n = std.fmt.parseInt(i32, value, 10) catch return;
+            if (n < -1 or n > 100000) return;
+            var pos = cfg.multi_bar_position orelse types.Point{ .x = -1, .y = -1 };
+            if (key == .multi_bar_x) pos.x = n else pos.y = n;
+            cfg.multi_bar_position = if (pos.x < 0 and pos.y < 0) null else pos;
+        },
         .detect => cfg.detect_mode = @fromBackingInt(choice(value, &detects, preview) orelse return),
         .capture => cfg.capture_gdi = if (preview) boolean(value, true) else eq(value, "gdi"),
         .image_format => cfg.default_format = if (eq(value, "jpg") or eq(value, "jpeg") or eq(value, "1")) .jpeg else .png,
@@ -352,6 +361,9 @@ fn render(cfg: *const Config, id: usize, buf: *[32]u8) ?Text {
         .app_title => digit(cfg.app_title_mode != 0),
         .exit_ask => digit(@backingInt(cfg.exit_ask) & 1 != 0),
         .exit_ask_right => digit(@backingInt(cfg.exit_ask) & 2 != 0),
+        .multi_bar_x, .multi_bar_y => std.fmt.bufPrint(buf, "{d}", .{
+            if (cfg.multi_bar_position) |pos| (if (key == .multi_bar_x) pos.x else pos.y) else @as(i32, -1),
+        }) catch unreachable,
         .detect => detects[@intCast(@backingInt(cfg.detect_mode))],
         .capture => if (cfg.capture_gdi) "gdi" else "dxgi",
         .image_format => if (cfg.default_format == .jpeg) "jpg" else "png",

@@ -52,6 +52,7 @@ pub const ToolbarButtonId = enum(u8) {
     action_pin,
     action_save,
     action_close,
+    action_multi,
     action_ok,
 };
 
@@ -60,13 +61,14 @@ pub const ToolbarButtonId = enum(u8) {
 pub const Actions = struct {
     undo: bool,
     redo: bool,
+    multi: bool,
     capture_region: bool,
     platform: *const types.Platform,
 
     pub fn visible(id: ToolbarButtonId, pin: bool, ocr: bool) bool {
         return switch (id) {
             .none => false,
-            .action_long, .action_rec => !pin,
+            .action_long, .action_rec, .action_multi => !pin,
             .action_ocr, .action_ocr_copy => ocr,
             else => true,
         };
@@ -77,6 +79,7 @@ pub const Actions = struct {
             .none => false,
             .action_undo => self.undo,
             .action_redo => self.redo,
+            .action_multi => self.multi,
             .action_rec => self.capture_region and self.platform.can_record(),
             .action_long => self.capture_region and self.platform.long_capture_start != null,
             else => true,
@@ -108,7 +111,7 @@ pub const PropActionId = enum(u8) {
 // The command dispatcher and the localized hints share the same bindings.
 pub const button_keys = [@backingInt(ToolbarButtonId.action_ok) + 1]config.EditorAction{
     .none, .rect, .ellipse, .line, .arrow,    .pen,    .marker, .mosaic, .text, .number, .spot, .lens, .none,
-    .undo, .redo, .long,    .ocr,  .ocr_copy, .record, .pin,    .save,   .none, .copy,
+    .undo, .redo, .long,    .ocr,  .ocr_copy, .record, .pin,    .save,   .none, .none,   .copy,
 };
 
 // A stationary control keeps its timer even when the pointer moves within it.
@@ -145,6 +148,7 @@ pub const Hover = struct {
             .tool_text => l.tr(.text_hint),
             .action_pin => l.tr(.pin_to_the_screen),
             .action_close => return l.tr(.cancel_esc),
+            .action_multi => return l.tr(.multi_select),
             .action_ok => if (pin) return l.tr(.done_enter) else l.tr(.copy_enter),
             else => l.editor_name(action),
         };
@@ -483,6 +487,7 @@ fn button_icon(btn: ToolbarButtonId) icons.IconKind {
         .action_pin => .pin,
         .action_save => .save,
         .action_close => .close,
+        .action_multi => .multi,
         .action_ok => .ok,
         else => unreachable,
     };
@@ -493,8 +498,8 @@ fn button_icon(btn: ToolbarButtonId) icons.IconKind {
 pub const ToolbarLayout = struct {
     bar_rect: Rect = .{},
     prop_rect: Rect = .{},
-    buttons: [18]ToolbarButtonId = @splat(.none),
-    button_rects: [18]Rect = @splat(.{}),
+    buttons: [19]ToolbarButtonId = @splat(.none),
+    button_rects: [19]Rect = @splat(.{}),
     sep_rects: [6]Rect = @splat(.{}),
     sep_count: usize = 0,
     size_rects: [3]Rect = @splat(.{}),
@@ -595,7 +600,7 @@ pub const ToolbarLayout = struct {
     pub fn compute(sel: Rect, bounds: Rect, scale: f32, show_props: bool, state: PropBarState, position: ?types.Point) ToolbarLayout {
         var b = ToolbarLayout{ .stroke = state.groups.stroke };
         const gap = px(6, scale);
-        const count: i32 = 16 + 2 * @as(i32, @intFromBool(state.show_ocr)) - 2 * @as(i32, @intFromBool(state.pin_edit));
+        const count: i32 = 17 + 2 * @as(i32, @intFromBool(state.show_ocr)) - 3 * @as(i32, @intFromBool(state.pin_edit));
         const split = count * px(30, scale) + 2 * (px(9, scale) + px(4, scale)) > bounds.width();
         var bs = @min(px(30, scale), 255);
         var tw: i32 = 0;
@@ -644,7 +649,8 @@ pub const ToolbarLayout = struct {
             .tool_spot,                      .tool_lens,                                    .action_undo,
             .action_redo,                    .action_long,                                  .action_rec,
             .action_ocr,                     .action_ocr_copy,                              .action_pin,
-            .action_save,                    .action_close,                                 .action_ok,
+            .action_save,                    .action_close,                                 .action_multi,
+            .action_ok,
         };
         var n: usize = 0;
         for (order, 0..) |id, i| {

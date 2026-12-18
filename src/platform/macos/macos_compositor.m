@@ -306,7 +306,7 @@ static NSPoint leave_point;
         if (since <= NSEvent.doubleClickInterval && fabs(p.x - leave_point.x) < 4 &&
             fabs(p.y - leave_point.y) < 4) return;
     }
-    _contextClick = (event.modifierFlags & NSEventModifierFlagControl) != 0;
+    _contextClick = (event.modifierFlags & NSEventModifierFlagControl) != 0 && !snip_core_multi_ctrl_click();
     if (_contextClick) return;
     snip_pointer_kind_t kind = event.clickCount == 2 ? SNIP_POINTER_DOUBLE_CLICK : SNIP_POINTER_DOWN;
     [self sendPointer:event kind:kind button:SNIP_BUTTON_LEFT];
@@ -872,6 +872,7 @@ void macos_layer_set_solid(void *ctx, snip_layer_handle_t handle, uint32_t premu
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    layer.contents = nil;
     layer.backgroundColor = color;
     [CATransaction commit];
     CGColorRelease(color);
@@ -943,6 +944,7 @@ void macos_layer_upload_dirty(void *ctx,
     if (img == NULL) {
         return;
     }
+    layer.backgroundColor = nil;
     layer.contents = (__bridge id)img;
     CGImageRelease(img);
 }

@@ -10,7 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define REPO L"/MrTangLuyao/sniplite"
+#define REPO L"/rampageX/sniplite"
+#define OCR_REPO L"/MrTangLuyao/sniplite"
 #define INSTALLER "sniplite_win_setup_amd64.exe"
 #define ARP L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SnipLite"
 
@@ -165,7 +166,7 @@ bool win_ocr_download(BYTE *data, DWORD max, DWORD *size) {
     HINTERNET session = WinHttpOpen(L"sniplite", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, NULL, NULL, 0);
     if (!session) return false;
     WinHttpSetTimeouts(session, 10000, 10000, 10000, 30000);
-    bool ok = get(session, L"github.com", REPO L"/releases/download/ocr-2/sniplite_ocr.zip", data, max, size, NULL);
+    bool ok = get(session, L"github.com", OCR_REPO L"/releases/download/ocr-2/sniplite_ocr.zip", data, max, size, NULL);
     WinHttpCloseHandle(session);
     return ok;
 }

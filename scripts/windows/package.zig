@@ -102,7 +102,7 @@ fn installer(b: Build, nsis: []const u8, app: []const u8) !void {
         try std.fmt.allocPrint(b.arena, "/DAPP={s}", .{try b.path(app)}),
         try std.fmt.allocPrint(b.arena, "/DOUT={s}", .{try b.path("ocr-build")}),
         try std.fmt.allocPrint(b.arena, "/DCONSOLE={s}", .{console}),
-        "/DVERSION=2.0", "/DFILEVERSION=2.0.0.0", "scripts/windows/setup.nsi",
+        "/DVERSION=2.0.1", "/DFILEVERSION=2.0.1.0", "scripts/windows/setup.nsi",
     });
     // zig fmt: on
 }

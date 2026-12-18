@@ -147,7 +147,9 @@ pub export fn snip_core_on_pointer(event: ?*const types.PointerEvent) callconv(.
     const state = &(core_state orelse return);
     const ev = event orelse return;
     state.session.on_pointer(ev);
-    if (!state.session.is_active() and state.cfg.tool_settings_changed(&state.baseline.tools())) state.store();
+    if (ev.kind == .up and !std.meta.eql(state.cfg.multi_bar_position, state.baseline.multi_bar_position)) {
+        state.store();
+    } else if (!state.session.is_active() and state.cfg.tool_settings_changed(&state.baseline.tools())) state.store();
 }
 
 pub export fn snip_core_pointer_capture_lost() callconv(.c) void {
@@ -297,6 +299,11 @@ pub export fn snip_core_picker_cursor(pixels: [*]u32, side: i32) callconv(.c) vo
         for ([_]f32{ -d, 0, d }) |y| icons.draw_icon(&surf, .sampler, x, y, size, 0xffffff, 255);
     }
     icons.draw_icon(&surf, .sampler, 0, 0, size, 0x151515, 255);
+}
+
+pub export fn snip_core_multi_ctrl_click() callconv(.c) bool {
+    const state = &(core_state orelse return false);
+    return state.session.multi_ctrl_click();
 }
 
 // Return true when an interactive capture overlay is active.

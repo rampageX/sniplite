@@ -133,6 +133,9 @@ bool snip_core_capture_requires(snip_rect_t bounds);
 int32_t snip_core_picker_mode(void);
 void snip_core_picker_cursor(uint32_t *pixels, int32_t side);
 
+/* Control-click adds to a capture when selection editing permits it. */
+bool snip_core_multi_ctrl_click(void);
+
 /* Query whether an interactive capture session is currently open. */
 bool snip_core_is_capturing(void);
 
