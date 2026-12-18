@@ -69,6 +69,17 @@ pub fn build(b: *std.Build) void {
     add_simd_assembly(b, core_mod, arch);
     core_mod.addImport("labels", labels);
 
+    const test_mod = b.createModule(.{
+        .root_source_file = b.path("src/multi_test.zig"),
+        .target = b.graph.host,
+        .optimize = .Debug,
+        .link_libc = true,
+    });
+    test_mod.addImport("labels", labels);
+    add_simd_assembly(b, test_mod, b.graph.host.result.cpu.arch);
+    const tests = b.addRunArtifact(b.addTest(.{ .root_module = test_mod }));
+    b.step("test", "Run incremental capture tests").dependOn(&tests.step);
+
     const core_lib = b.addLibrary(.{
         .name = "sniplite_core",
         .linkage = .static,

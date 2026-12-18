@@ -306,7 +306,7 @@ static NSPoint leave_point;
         if (since <= NSEvent.doubleClickInterval && fabs(p.x - leave_point.x) < 4 &&
             fabs(p.y - leave_point.y) < 4) return;
     }
-    _contextClick = (event.modifierFlags & NSEventModifierFlagControl) != 0;
+    _contextClick = (event.modifierFlags & NSEventModifierFlagControl) != 0 && !snip_core_multi_ctrl_click();
     if (_contextClick) return;
     snip_pointer_kind_t kind = event.clickCount == 2 ? SNIP_POINTER_DOUBLE_CLICK : SNIP_POINTER_DOWN;
     [self sendPointer:event kind:kind button:SNIP_BUTTON_LEFT];

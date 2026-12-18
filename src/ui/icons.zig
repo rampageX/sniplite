@@ -51,6 +51,7 @@ pub const IconKind = enum(u8) {
     volume_off,
     mic,
     mic_off,
+    multi,
 };
 
 const OpKind = enum(u3) {
@@ -73,6 +74,11 @@ pub const IconOp = struct {
     width: WidthMode = .normal,
     alpha: u8 = 255,
     pts: []const f32,
+};
+
+const PROG_MULTI = [_]IconOp{
+    .{ .kind = .polyline, .pts = &.{ 3.0, 12.0, 3.0, 6.0, 13.0, 6.0 } },
+    .{ .kind = .polyline, .pts = &.{ 7.0, 9.0, 17.0, 9.0, 17.0, 16.0, 7.0, 16.0, 7.0, 9.0 } },
 };
 
 const PROG_RECT = [_]IconOp{
@@ -350,6 +356,7 @@ fn program_for(kind: IconKind) []const IconOp {
         .volume_off => &PROG_VOLUME_OFF,
         .mic => &PROG_MIC,
         .mic_off => &PROG_MIC_OFF,
+        .multi => &PROG_MULTI,
         .mosaic => &.{},
     };
 }

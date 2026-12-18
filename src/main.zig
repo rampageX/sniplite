@@ -299,6 +299,11 @@ pub export fn snip_core_picker_cursor(pixels: [*]u32, side: i32) callconv(.c) vo
     icons.draw_icon(&surf, .sampler, 0, 0, size, 0x151515, 255);
 }
 
+pub export fn snip_core_multi_ctrl_click() callconv(.c) bool {
+    const state = &(core_state orelse return false);
+    return state.session.multi_ctrl_click();
+}
+
 // Return true when an interactive capture overlay is active.
 pub export fn snip_core_is_capturing() callconv(.c) bool {
     const state = &(core_state orelse return false);
