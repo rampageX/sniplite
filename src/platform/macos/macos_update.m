@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 
-#define REPO @"https://github.com/MrTangLuyao/sniplite"
+#define REPO @"https://github.com/rampageX/sniplite"
 #define ASSET "sniplite-macOS-arm64.dmg"
 
 static BOOL busy(macos_context_t *mac) {
@@ -158,7 +158,7 @@ static NSMutableURLRequest *request(NSString *url) {
 }
 
 static void download(macos_context_t *mac, NSString *tag) {
-    NSString *api = [@"https://api.github.com/repos/MrTangLuyao/sniplite/releases/tags/" stringByAppendingString:tag];
+    NSString *api = [@"https://api.github.com/repos/rampageX/sniplite/releases/tags/" stringByAppendingString:tag];
     NSURLSession *session = NSURLSession.sharedSession;
     [[session dataTaskWithRequest:request(api) completionHandler:^(NSData *data, NSURLResponse *r, NSError *error) {
         if (error || [(NSHTTPURLResponse *)r statusCode] != 200) return finish(SNIP_UPDATE_NETWORK, nil);

@@ -1,0 +1,140 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/core/config.zig
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^pub const version = "([0-9.]+)";.*/\1/p' src/core/config.zig)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a three-part version"; exit 1; }
+          tag="v$version"
+          test -f "docs/releases/$tag.md" || { echo "Missing release notes for $tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; skipping."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+            [[ "$(git rev-parse "$tag^{commit}")" == "$GITHUB_SHA" ]] || { echo "Tag points to another commit"; exit 1; }
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Zig and NSIS
+        shell: pwsh
+        run: |
+          python -m pip install ziglang==0.17.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe'
+          if (!(Test-Path $nsis)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (!(Test-Path $nsis)) { throw 'NSIS not found' }
+      - name: Test and package
+        shell: pwsh
+        run: |
+          python -m ziglang build test -j4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m ziglang build package -j4 "-Dmakensis=C:\Program Files (x86)\NSIS\makensis.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($name in 'sniplite.exe','sniplite-ocr.exe','sniplite_win_setup_amd64.exe') {
+            if (!(Test-Path "zig-out/packages/$name")) { throw "Missing $name" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: zig-out/packages/*.exe
+          if-no-files-found: error
+
+  macos:
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Zig
+        run: python -m pip install ziglang==0.17.1
+      - name: Test and package
+        run: |
+          python -m ziglang build test -j4
+          python -m ziglang build package -j4 -Dtarget=aarch64-macos
+          test -f zig-out/sniplite-macOS-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: zig-out/sniplite-macOS-arm64.dmg
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, windows, macos]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to replace it."
+            exit 1
+          fi
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            [[ "$(git rev-parse "$TAG^{commit}")" == "$GITHUB_SHA" ]] || { echo "Tag points to another commit"; exit 1; }
+          fi
+          gh release create "$TAG" \
+            artifacts/windows/sniplite.exe \
+            artifacts/windows/sniplite-ocr.exe \
+            artifacts/windows/sniplite_win_setup_amd64.exe \
+            artifacts/macos/sniplite-macOS-arm64.dmg \
+            --target "$GITHUB_SHA" --title "sniplite $TAG" \
+            --notes-file "docs/releases/$TAG.md"

@@ -8,7 +8,7 @@
 
 [![English](https://img.shields.io/badge/English-1677e5?style=flat-square)](README.md) [![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-eaeef2?style=flat-square)](docs/README.zh-CN.md) [![繁體中文](https://img.shields.io/badge/%E7%B9%81%E9%AB%94%E4%B8%AD%E6%96%87-eaeef2?style=flat-square)](docs/README.zh-TW.md) [![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-eaeef2?style=flat-square)](docs/README.ja.md) [![한국어](https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-eaeef2?style=flat-square)](docs/README.ko.md) [![Français](https://img.shields.io/badge/Fran%C3%A7ais-eaeef2?style=flat-square)](docs/README.fr.md) [![Deutsch](https://img.shields.io/badge/Deutsch-eaeef2?style=flat-square)](docs/README.de.md) [![Español](https://img.shields.io/badge/Espa%C3%B1ol-eaeef2?style=flat-square)](docs/README.es.md)
 
-[![version](https://img.shields.io/github/v/tag/MrTangLuyao/sniplite?sort=date&label=version&style=flat-square&color=1677e5)](https://github.com/MrTangLuyao/sniplite/releases) [![system](https://img.shields.io/badge/system-Windows%2010%20%2F%2011-3b82f6?style=flat-square)](#download) [![license](https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square)](LICENSE)
+[![version](https://img.shields.io/github/v/tag/rampageX/sniplite?sort=date&label=version&style=flat-square&color=1677e5)](https://github.com/rampageX/sniplite/releases) [![system](https://img.shields.io/badge/system-Windows%2010%20%2F%2011-3b82f6?style=flat-square)](#download) [![license](https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square)](LICENSE)
 
 <a href="https://trendshift.io/repositories/360581" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/360581/weekly?language=Assembly" alt="Trendshift — Assembly repository of the week" width="250" height="55"></a>
 <a href="https://trendshift.io/repositories/360581" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/360581/daily?language=Assembly" alt="Trendshift — Assembly repository of the day" width="250" height="55"></a>
@@ -43,11 +43,11 @@
 
 ## Download
 
-Grab the installer or portable build from [Releases](https://github.com/MrTangLuyao/sniplite/releases/latest).
+Grab the installer or portable build from [Releases](https://github.com/rampageX/sniplite/releases/latest).
 
 - **Standard installer**: `sniplite_win_setup_amd64.exe`
-- **Portable**: `sniplite_<version>_portable_x64.exe`
-- **Portable with OCR**: `sniplite_<version>_portable_with_OCR_x64.exe`
+- **Portable**: `sniplite.exe`
+- **Portable with OCR**: `sniplite-ocr.exe`
 
 Once installed, the executable itself is identical to the portable build — sniplite tells them apart simply by checking whether a marker file (`sniplite.com`) is present.
 
@@ -82,7 +82,7 @@ Right-click the tray icon → **Settings** for more shortcuts and options. Most 
 
 Press F1 and click **Multiple selection**, or hold Ctrl while clicking or dragging the first region. After a normal selection, Ctrl-click or Ctrl-drag can add another region. Each region is independent, including regions in separate windows or displays. Unselected gaps are transparent in PNG output. Use **Undo** or Backspace to remove the last region and press Enter or **Done** to finish. On a single display, the editor can crop the combined canvas while preserving the regions. On macOS, Command-click also works. Drag the dotted handle on the left of the multi-selection toolbar to move it. Its position is remembered across captures. The mouse wheel cycles through detected controls and windows.
 
-The output is the bounding rectangle in desktop coordinates, including the space between selections. A selection on one display opens in the usual editor. A selection spanning displays is copied directly as an SDR image, with black space between monitors.
+The output is the bounding rectangle in desktop coordinates, including the space between selections. A selection on one display opens in the usual editor. A selection spanning displays is copied directly as an SDR image, with transparent space between monitors when saved as PNG.
 
 <img src="pics/ui/en.png" alt="sniplite Settings" width="66%">
 
@@ -134,3 +134,7 @@ The core binary only uses Windows system libraries. The optional offline OCR mod
 
 - [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) and the [VC++ runtime](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files)
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv6 models (Apache 2.0), ONNX conversion from [RapidOCR](https://github.com/RapidAI/RapidOCR)
+
+## Upstream
+
+This fork tracks [MrTangLuyao/sniplite](https://github.com/MrTangLuyao/sniplite). See [upstream synchronization](docs/UPSTREAM_SYNC.md) for the manual pull-request workflow.

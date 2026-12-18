@@ -1,0 +1,50 @@
+name: Sync upstream
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Merge upstream into a new branch
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/sync-upstream.sh
+      - uses: actions/setup-python@v5
+        if: steps.merge.outputs.branch != ''
+        with:
+          python-version: '3.12'
+      - name: Verify merged code
+        if: steps.merge.outputs.branch != ''
+        run: |
+          python -m pip install ziglang==0.17.1
+          python -m ziglang build test -j4
+          python -m ziglang build -Dtarget=x86_64-windows-gnu -j4
+      - name: Push branch and open pull request
+        if: steps.merge.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          BRANCH: ${{ steps.merge.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "Sync upstream main" \
+            --body "Merged upstream main and verified Zig tests and the Windows cross-build. Review before merging."
