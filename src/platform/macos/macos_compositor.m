@@ -872,6 +872,7 @@ void macos_layer_set_solid(void *ctx, snip_layer_handle_t handle, uint32_t premu
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    layer.contents = nil;
     layer.backgroundColor = color;
     [CATransaction commit];
     CGColorRelease(color);
@@ -943,6 +944,7 @@ void macos_layer_upload_dirty(void *ctx,
     if (img == NULL) {
         return;
     }
+    layer.backgroundColor = nil;
     layer.contents = (__bridge id)img;
     CGImageRelease(img);
 }

@@ -80,7 +80,7 @@ Right-click the tray icon → **Settings** for more shortcuts and options. Most 
 
 ### Incremental selection
 
-Press F1 and click **Multiple selection** on the toolbar, or hold Ctrl while clicking the first window or control. You can also Ctrl-click outside an existing selection. Click or drag to expand the rectangle, use **Undo** or Backspace to undo an addition, and press Enter or **Done** to finish. On macOS, Command-click also works. Use the mouse wheel to cycle through detected controls and windows.
+Press F1 and click **Multiple selection**, or hold Ctrl while clicking or dragging the first region. After a normal selection, Ctrl-click or Ctrl-drag can add another region. Each region is independent, including regions in separate windows or displays. Unselected gaps are transparent in PNG output. Use **Undo** or Backspace to remove the last region and press Enter or **Done** to finish. On a single display, the editor can crop the combined canvas while preserving the regions. On macOS, Command-click also works. The mouse wheel cycles through detected controls and windows.
 
 The output is the bounding rectangle in desktop coordinates, including the space between selections. A selection on one display opens in the usual editor. A selection spanning displays is copied directly as an SDR image, with black space between monitors.
 

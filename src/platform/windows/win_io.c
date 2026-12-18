@@ -116,9 +116,69 @@ static bool publish_image(win_context_t *win, HGLOBAL dib, const uint8_t *png, s
     return !native && !dib;
 }
 
-/* Write a top-down BGRA image onto the Windows clipboard as CF_DIB. */
+/* Encode transparent selections as PNG so applications can retain the gaps.
+ * CF_DIB remains available for older clipboard readers. */
+static IStream *clipboard_png(const uint32_t *px, int32_t w, int32_t h, int32_t stride) {
+    if (!px || w <= 0 || h <= 0 || stride < w || (UINT)stride > UINT32_MAX / 4 / (UINT)h) return NULL;
+    HRESULT co = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    IWICImagingFactory *factory = NULL;
+    IWICBitmapEncoder *encoder = NULL;
+    IWICBitmapFrameEncode *frame = NULL;
+    IStream *stream = NULL;
+    bool ok = false;
+    if (SUCCEEDED(CoCreateInstance(&kClsidWicFactory, NULL, CLSCTX_INPROC_SERVER, &kIidWicFactory, (void **)&factory)) &&
+        SUCCEEDED(CreateStreamOnHGlobal(NULL, TRUE, &stream)) &&
+        SUCCEEDED(IWICImagingFactory_CreateEncoder(factory, &kFmtPng, NULL, &encoder)) &&
+        SUCCEEDED(IWICBitmapEncoder_Initialize(encoder, stream, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(IWICBitmapEncoder_CreateNewFrame(encoder, &frame, NULL)) &&
+        SUCCEEDED(IWICBitmapFrameEncode_Initialize(frame, NULL)) &&
+        SUCCEEDED(IWICBitmapFrameEncode_SetSize(frame, (UINT)w, (UINT)h))) {
+        WICPixelFormatGUID fmt = kPix32Bgra;
+        if (SUCCEEDED(IWICBitmapFrameEncode_SetPixelFormat(frame, &fmt)) && IsEqualGUID(&fmt, &kPix32Bgra)) {
+            HRESULT written = S_OK;
+            for (int32_t y = 0; y < h && SUCCEEDED(written); ++y)
+                written = IWICBitmapFrameEncode_WritePixels(frame, 1, (UINT)w * 4, (UINT)w * 4,
+                                                             (BYTE *)(px + (size_t)y * stride));
+            ok = SUCCEEDED(written) && SUCCEEDED(IWICBitmapFrameEncode_Commit(frame)) &&
+                 SUCCEEDED(IWICBitmapEncoder_Commit(encoder));
+        }
+    }
+    if (frame) IWICBitmapFrameEncode_Release(frame);
+    if (encoder) IWICBitmapEncoder_Release(encoder);
+    if (factory) IWICImagingFactory_Release(factory);
+    if (SUCCEEDED(co)) CoUninitialize();
+    if (!ok && stream) { IStream_Release(stream); stream = NULL; }
+    return stream;
+}
+
 bool win_clipboard_write_image(void *ctx, const uint32_t *px, int32_t w, int32_t h, int32_t stride) {
-    bool ok = publish_image(ctx, clipboard_dib(px, w, h, stride), NULL, 0);
+    bool transparent = false;
+    if (px && w > 0 && h > 0 && stride >= w) {
+        for (int32_t y = 0; y < h && !transparent; ++y)
+            for (int32_t x = 0; x < w; ++x)
+                if ((px[(size_t)y * stride + x] >> 24) != 255) { transparent = true; break; }
+    }
+    HGLOBAL dib = clipboard_dib(px, w, h, stride);
+    bool ok = false;
+    if (transparent && dib) {
+        IStream *stream = clipboard_png(px, w, h, stride);
+        HGLOBAL mem = NULL;
+        STATSTG stat = {0};
+        if (stream && SUCCEEDED(IStream_Stat(stream, &stat, STATFLAG_NONAME)) &&
+            stat.cbSize.QuadPart > 0 && stat.cbSize.QuadPart <= SIZE_MAX &&
+            SUCCEEDED(GetHGlobalFromStream(stream, &mem))) {
+            const uint8_t *data = GlobalLock(mem);
+            if (data) {
+                ok = publish_image(ctx, dib, data, (size_t)stat.cbSize.QuadPart);
+                dib = NULL;
+                GlobalUnlock(mem);
+            }
+        }
+        if (stream) IStream_Release(stream);
+        if (dib) GlobalFree(dib);
+    } else {
+        ok = publish_image(ctx, dib, NULL, 0);
+    }
     if (!ok && snip_core_is_capturing()) {
         win_label_t text;
         win_notice(win_label(text, WL_COPY_FAILED), 1400);

@@ -40,7 +40,7 @@ const Host = struct {
         self.copied = true;
         self.width = w;
         self.height = h;
-        self.samples = .{ pixels[0], pixels[95], pixels[110] };
+        self.samples = .{ pixels[0], pixels[95], pixels[@intCast(w - 1)] };
         _ = stride;
         return true;
     }
@@ -87,7 +87,7 @@ test "normal selection then Ctrl-click, undo, and finish in editor" {
     try std.testing.expect(s.selection.equals(.{ .left = 10, .top = 10, .right = 30, .bottom = 30 }));
 }
 
-test "Ctrl selection across displays copies desktop bounds and black gaps" {
+test "Ctrl selection across displays copies only selected regions" {
     var host = Host{};
     const platform = host.platform();
     var cfg = config.Config{};
@@ -103,5 +103,34 @@ test "Ctrl selection across displays copies desktop bounds and black gaps" {
     try std.testing.expect(host.copied);
     try std.testing.expectEqual(@as(i32, 170), host.width);
     try std.testing.expectEqual(@as(i32, 20), host.height);
-    try std.testing.expectEqualSlices(u32, &.{ 0xff112233, 0xff000000, 0xff445566 }, &host.samples);
+    try std.testing.expectEqualSlices(u32, &.{ 0xff112233, 0, 0xff445566 }, &host.samples);
+}
+
+test "independent drag leaves gaps transparent and editor cropping preserves placement" {
+    var host = Host{};
+    const platform = host.platform();
+    var cfg = config.Config{};
+    var s = session.OverlaySession.init(std.testing.allocator, &platform, &cfg);
+    defer s.deinit();
+    defer s.cancel();
+    try std.testing.expect(s.begin(.edit));
+    click(&s, 0, 15, 15, 0);
+    pointer(&s, 0, .down, 55, 15, types.MOD_CTRL);
+    pointer(&s, 0, .move, 75, 35, types.MOD_CTRL);
+    pointer(&s, 0, .up, 75, 35, types.MOD_CTRL);
+    try std.testing.expectEqual(@as(usize, 2), s.multi_selection.count);
+    key(&s, .enter);
+    try std.testing.expect(s.phase == .editing);
+    const img = s.build_output_image() orelse return error.NoImage;
+    defer std.testing.allocator.free(img.pixels);
+    const w: usize = @intCast(img.width);
+    try std.testing.expectEqual(@as(u32, 0xff112233), img.pixels[0]);
+    try std.testing.expectEqual(@as(u32, 0), img.pixels[20]);
+    try std.testing.expectEqual(@as(u32, 0xff112233), img.pixels[5 * w + 45]);
+    s.selection.right = 65;
+    const crop = s.build_output_image() orelse return error.NoImage;
+    defer std.testing.allocator.free(crop.pixels);
+    try std.testing.expectEqual(@as(i32, 55), crop.width);
+    try std.testing.expectEqual(@as(u32, 0), crop.pixels[20]);
+    try std.testing.expectEqual(@as(u32, 0xff112233), crop.pixels[5 * @as(usize, @intCast(crop.width)) + 45]);
 }
