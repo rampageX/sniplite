@@ -333,6 +333,45 @@ pub const Stitcher = struct {
         return @max(exact, robust);
     }
 
+    // Choose a seam INSIDE the common moving viewport, not at its outer
+    // edge. A floating control near the bottom can be flat, translucent,
+    // animated, or broken into separate buttons; any of those can defeat
+    // fixed-edge detection. Replacing the trailing overlap lets the next
+    // frame reveal the body under the previous overlay.
+    fn overlap_seam(self: *const Stitcher, delta: i32, top: usize, bottom: usize, left: usize, right: usize) ?usize {
+        const step = @abs(delta);
+        const lo = top + if (delta < 0) step else @as(usize, 0);
+        const hi = self.height - bottom - if (delta > 0) step else @as(usize, 0);
+        if (hi <= lo + 4) return null;
+        const middle = lo + (hi - lo) / 2;
+        const radius = @min(@as(usize, 12), (hi - lo) / 4);
+        // Find a seam whose neighborhood agrees with the displaced raw
+        // viewport. Static sidebars do not count as evidence.
+        const search = (hi - lo) / 4;
+        for (0..search + 1) |distance| {
+            for (0..2) |direction| {
+                if (distance == 0 and direction == 1) continue;
+                const seam = if (direction == 0) middle - distance else middle + distance;
+                if (seam < lo + radius or seam + radius >= hi) continue;
+                var same: usize = 0;
+                var total: usize = 0;
+                for (seam - radius..seam + radius + 1) |y| {
+                    const shifted: usize = @intCast(@as(i32, @intCast(y)) + delta);
+                    const now = self.frame_hashes[y * STRIP_COUNT ..][0..STRIP_COUNT];
+                    const old = self.prev_hashes[shifted * STRIP_COUNT ..][0..STRIP_COUNT];
+                    for (0..STRIP_COUNT) |strip| {
+                        const x = strip * (self.width - self.strip_width) / (STRIP_COUNT - 1);
+                        if (x < left or x + self.strip_width > self.width - right) continue;
+                        total += 1;
+                        same += @intFromBool(now[strip] == old[strip]);
+                    }
+                }
+                if (total != 0 and same * 100 >= total * 80) return seam;
+            }
+        }
+        return null;
+    }
+
     // Extend either end without moving or copying the existing image.
     fn reserve_rows(self: *Stitcher, top: i32, bottom: i32) !void {
         const rows: usize = @intCast(bottom - top);
@@ -657,6 +696,13 @@ pub const Stitcher = struct {
                 return false;
             }
             const fixed = if (added < 0) top else bottom;
+            const seam = self.overlap_seam(best_delta, top, bottom, left, right) orelse {
+                self.lost = true;
+                return false;
+            };
+            // Keep the proven edge extent as a minimum; the interior seam
+            // normally replaces substantially more of the previous viewport.
+            const cut = if (added < 0) @max(rows + top, seam) else @min(overlap - bottom, seam);
             self.partial = self.mixed_edge(frame, stride_pixels, fixed, added > 0, best_delta);
             if (self.partial) return false;
             const opposite = if (added < 0) bottom else top;
@@ -666,7 +712,7 @@ pub const Stitcher = struct {
                 return false;
             };
             self.detect_sidebars(frame, stride_pixels, left, right);
-            const extent: i32 = @intCast(rows + fixed);
+            const extent: i32 = @intCast(if (added < 0) cut else self.height - cut);
             const band = if (added < 0) -extent else extent;
             // The first view can itself be incomplete before the first scroll.
             const pending = self.pending_rows;
@@ -676,12 +722,13 @@ pub const Stitcher = struct {
             const skip_top = top + @as(usize, @intFromBool(split and added > 0));
             const skip_bottom = bottom + @as(usize, @intFromBool(split and added < 0));
             _ = self.repair_edge(frame, stride_pixels, new_pos, skip_top, skip_bottom);
-            // Replace only the proven stationary edge. A wider seam can
-            // erase existing text while the page is still repainting.
+            // Replace the trailing/leading half of the verified overlap.
+            // Old floating controls are displaced out of the retained
+            // viewport and replaced by newly revealed real document pixels.
             if (added < 0) {
-                self.store_rows(frame, stride_pixels, new_pos, 0, rows + top);
+                self.store_rows(frame, stride_pixels, new_pos, 0, cut);
             } else {
-                self.store_rows(frame, stride_pixels, new_pos, overlap - bottom, self.height);
+                self.store_rows(frame, stride_pixels, new_pos, cut, self.height);
             }
 
             self.pending_rows = band;
