@@ -167,3 +167,73 @@ test "layout change after sidebar detection is not silently erased" {
     try std.testing.expect(st.lost);
     try std.testing.expectEqual(H + 16, st.total_rows());
 }
+
+const CW = 320;
+const CH = 208;
+const ComposerFrame = [CW * CH]u32;
+const composer_top = 174;
+const arrow_top = 152;
+const composer_left = 126;
+const composer_right = 260;
+
+fn chat_pixel(x: usize, y: usize) u32 {
+    if (x < 112 or x >= 266 or y % 11 >= 4) return 0xff000000;
+    const line = y / 11;
+    if ((x + line * 7) % 13 < 7 and x < 180 + line % 80)
+        return 0xffbbbbbb ^ (ink(x, y) & 0x003f3f3f);
+    return 0xff000000;
+}
+
+fn chat_view(pos: usize) ComposerFrame {
+    var f: ComposerFrame = undefined;
+    for (0..CH) |y| {
+        for (0..CW) |x| {
+            f[y * CW + x] = if (x < 56)
+                (if (x > 4 and y % 13 < 3) ink(x + 500, y + 600) else 0xff181818)
+            else
+                chat_pixel(x, y + pos);
+            // A dark, almost flat pill with only its small label and button
+            // textured; bright changing pixels outside the pill.
+            if (y >= composer_top and y < composer_top + 19 and x >= composer_left and x < composer_right) {
+                const dy = y - composer_top;
+                const inset: usize = if (dy < 3 or dy >= 16) 4 else 0;
+                if (x >= composer_left + inset and x < composer_right - inset) {
+                    f[y * CW + x] = 0xff292929;
+                    if (dy >= 8 and dy <= 10 and x >= 134 and x < 164 and x % 3 != 0)
+                        f[y * CW + x] = 0xff999999;
+                    if (dy >= 5 and dy < 14 and x >= 248 and x < 256)
+                        f[y * CW + x] = 0xff00d044;
+                }
+            }
+            // Separate small floating scroll-to-bottom button.
+            if (y >= arrow_top and y < arrow_top + 9 and x >= 187 and x < 196)
+                f[y * CW + x] = if (x == 191 or y == arrow_top + 4) 0xffaaaaaa else 0xff252525;
+        }
+    }
+    return f;
+}
+
+test "sparse chat composer and detached arrow do not repeat between scrolls" {
+    var st = try Stitcher.init(std.testing.allocator, CW, CH);
+    defer st.deinit();
+    const positions = [_]usize{ 0, 7, 21, 36, 47, 66, 83, 103, 116, 139 };
+    for (positions) |pos| {
+        const f = chat_view(pos);
+        try std.testing.expect(st.feed_frame(&f, CW));
+    }
+    const last_pos = positions[positions.len - 1];
+    try std.testing.expectEqual(CH + last_pos, st.total_rows());
+    const output = st.result_pixels();
+    for (0..last_pos + arrow_top) |y| {
+        for (60..CW) |x| {
+            if (chat_pixel(x, y) != output[y * CW + x]) {
+                std.debug.print("chat mismatch at ({d},{d}) expected {x} actual {x}\n", .{ x, y, chat_pixel(x, y), output[y * CW + x] });
+                return error.ChatGhost;
+            }
+        }
+    }
+    const last = chat_view(last_pos);
+    for (arrow_top..CH) |y| {
+        try std.testing.expectEqualSlices(u32, last[y * CW + 60 .. (y + 1) * CW], output[(y + last_pos) * CW + 60 .. (y + last_pos + 1) * CW]);
+    }
+}
